@@ -11,8 +11,12 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -29,6 +33,8 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.example.waterinstrument.WaterTemperatureView
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
@@ -45,11 +51,33 @@ class MainActivity : ComponentActivity() {
                     .background(Color(0xFF101020)),
                 contentAlignment = Alignment.Center
             ) {
-                WaterTemperatureGauge(
-                    modifier = Modifier.size(260.dp),
-                    temperature = 50f,
-                    maxTemperature = 100f
-                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(24.dp),
+                ) {
+                    Text(
+                        text = "View 版本",
+                        color = Color.White
+                    )
+                    AndroidView(
+                        modifier = Modifier.size(260.dp),
+                        factory = { context ->
+                            WaterTemperatureView(context).apply {
+                                setTemperature(65f)
+                            }
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(32.dp))
+                    Text(
+                        text = "Compose 版本",
+                        color = Color.White
+                    )
+                    WaterTemperatureGauge(
+                        modifier = Modifier.size(260.dp),
+                        temperature = 65f,
+                        maxTemperature = 100f
+                    )
+                }
             }
         }
     }

@@ -12,6 +12,7 @@ import android.view.View
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
+import androidx.core.graphics.toColorInt
 
 class WaterTemperatureView @JvmOverloads constructor(
     context: Context,
@@ -22,7 +23,7 @@ class WaterTemperatureView @JvmOverloads constructor(
     private val circlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = dp(4f)
-        color = Color.parseColor("#55FFFFFF")
+        color = "#55FFFFFF".toColorInt()
     }
 
     private val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -39,7 +40,7 @@ class WaterTemperatureView @JvmOverloads constructor(
 
     private val wavePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = Color.parseColor("#3348B3FF")
+        color = "#3348B3FF".toColorInt()
     }
 
     private val wavePath = Path()
@@ -123,7 +124,7 @@ class WaterTemperatureView @JvmOverloads constructor(
         val innerShort = outerR - dp(8f)
         val total = 60
         for (i in 0 until total) {
-            val angle = Math.toRadians((360.0 / total * i - 90).toDouble())
+            val angle = Math.toRadians((360.0 / total * i - 90))
             val isMajor = i % 5 == 0
             val inner = if (isMajor) innerLong else innerShort
             val sx = cx + inner * cos(angle).toFloat()
