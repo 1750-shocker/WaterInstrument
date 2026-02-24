@@ -58,7 +58,7 @@ class SecondActivity : ComponentActivity() {
                             MyWaterInstrumentView(context)
                         },
                         update = { view ->
-//                            view.setTemperature(temperature)
+                            view.setTemperature(temperature)
                         }
                     )
                     Spacer(modifier = Modifier.height(16.dp))

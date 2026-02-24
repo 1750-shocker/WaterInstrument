@@ -130,7 +130,7 @@ public class TemperatureView extends View {
     }
 
     //设置温度，入口的开始
-    public void setupTemperature(float temperature) {
+    public void setTemperature(float temperature) {
         mCurPercent = 0f;
         totalAngle = (temperature / 100) * mSweepAngle;
         targetAngle = 0f;

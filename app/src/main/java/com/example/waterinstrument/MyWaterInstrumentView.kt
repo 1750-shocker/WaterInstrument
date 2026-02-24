@@ -1,5 +1,7 @@
 package com.example.waterinstrument
 
+import android.animation.Animator
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
@@ -9,8 +11,8 @@ import android.graphics.RectF
 import android.icu.text.DecimalFormat
 import android.util.AttributeSet
 import android.view.View
+import android.view.animation.DecelerateInterpolator
 import androidx.core.graphics.toColorInt
-import java.util.Timer
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -43,16 +45,8 @@ class MyWaterInstrumentView @JvmOverloads constructor(
     } //刻度线
     private var mCurPercent = 0f //总进度
     private var mCurTemperature = "0.0"
-    private var mDecimalFormat: DecimalFormat? = null
+    private var mDecimalFormat = DecimalFormat("0.0")
 
-    //动画状态
-    private var isAnimRunning = false
-
-    //手动实现越来越慢的效果
-    private val slow = intArrayOf(10, 10, 10, 8, 8, 8, 6, 6, 6, 6, 4, 4, 4, 4, 2)
-
-    //动画的下标
-    private var goIndex = 0
     private var mWaveUpValue = 0
 
     private val mSmallCirclePaint: Paint? = null
@@ -61,8 +55,6 @@ class MyWaterInstrumentView @JvmOverloads constructor(
 
     private var mFirstWaterLine: FloatArray? = null
     private var mSecondWaterLine: FloatArray? = null
-    private var mWaveTimer: Timer? = null
-    private var mAnimTimer: Timer? = null
 
     private val mRectF = RectF()
 
@@ -88,6 +80,8 @@ class MyWaterInstrumentView @JvmOverloads constructor(
         style = Paint.Style.FILL
         color = "#3348B3FF".toColorInt()
     }
+
+    private var angleAnimator: ValueAnimator? = null
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val widthMode = MeasureSpec.getMode(widthMeasureSpec)
@@ -119,6 +113,12 @@ class MyWaterInstrumentView @JvmOverloads constructor(
             MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY)
         )
+    }
+
+    override fun onDetachedFromWindow() {
+        angleAnimator?.cancel()
+        angleAnimator = null
+        super.onDetachedFromWindow()
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -153,7 +153,7 @@ class MyWaterInstrumentView @JvmOverloads constructor(
                 //画过的角度进行叠加
                 currentAngle += rotateAngle
             } else {
-                mDegreeLinePaint.setColor(Color.BLUE)
+                mDegreeLinePaint.setColor(Color.WHITE)
                 canvas.drawLine(0f, radius - 4f, 0f, radius - 36f, mDegreeLinePaint)
             }
             //画完一个刻度就要旋转一下
@@ -182,9 +182,35 @@ class MyWaterInstrumentView @JvmOverloads constructor(
     }
 
     fun setTemperature(value: Float) {
+        val clamped = value.coerceIn(0f, 100f)
+        temperature = clamped
+        angleAnimator?.cancel()
+        val startAngle = targetAngle.coerceIn(0f, mSweepAngle)
+        totalAngle = (clamped / 100f) * mSweepAngle
+        if (startAngle == totalAngle) {
+            return
+        }
+        angleAnimator = ValueAnimator.ofFloat(startAngle, totalAngle).apply {
+            duration = 1500L
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { animator ->
+                val angle = animator.animatedValue as Float
+                targetAngle = angle
+                val percent = if (mSweepAngle == 0f) 0f else angle / mSweepAngle
+                mCurPercent = percent
+                mCurTemperature =
+                    mDecimalFormat.format(percent * 100) ?: (percent * 100).toString()
+                mWaveUpValue = (percent * (mSmallRadius * 2f)).toInt()
+                invalidate()
+            }
+            start()
+        }
+    }
+
+    /*fun setTemperature(value: Float) {
         temperature = value.coerceIn(0f, 100f)
         invalidate()
-    }
+    }*/
 
     //百分比计算颜色
     private fun evaluateColor(fraction: Float, startValue: Int, endValue: Int): Int {
