@@ -1,0 +1,206 @@
+package com.example.waterinstrument
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Point
+import android.graphics.RectF
+import android.icu.text.DecimalFormat
+import android.util.AttributeSet
+import android.view.View
+import androidx.core.graphics.toColorInt
+import java.util.Timer
+import kotlin.math.cos
+import kotlin.math.sin
+
+class MyWaterInstrumentView @JvmOverloads constructor(
+    context: Context,
+    attrs: AttributeSet? = null,
+    defStyleAttr: Int = 0
+) : View(context, attrs, defStyleAttr) {
+
+    private var temperature = 50f
+    private var centerPosition = Point()
+    private var radius = 0f
+    private var mSmallRadius = 0f
+    private var smallRadius = 0f
+    private var mStartAngle = 120f //圆弧起始角度
+    private var mSweepAngle = 300f //圆弧划过的角度
+    private var targetAngle = 0f //刻度的角度
+    private var totalAngle = 0f
+
+    //刻度圆环
+    private var mDegreeCirPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = dp(2f)
+        color = Color.WHITE
+        strokeCap = Paint.Cap.ROUND
+    }
+    private var mDegreeLinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        strokeWidth = dp(2f)
+    } //刻度线
+    private var mCurPercent = 0f //总进度
+    private var mCurTemperature = "0.0"
+    private var mDecimalFormat: DecimalFormat? = null
+
+    //动画状态
+    private var isAnimRunning = false
+
+    //手动实现越来越慢的效果
+    private val slow = intArrayOf(10, 10, 10, 8, 8, 8, 6, 6, 6, 6, 4, 4, 4, 4, 2)
+
+    //动画的下标
+    private var goIndex = 0
+    private var mWaveUpValue = 0
+
+    private val mSmallCirclePaint: Paint? = null
+    private val mSmallCircleBorderPaint: Paint? = null
+    private var mSmallOval: RectF? = null
+
+    private var mFirstWaterLine: FloatArray? = null
+    private var mSecondWaterLine: FloatArray? = null
+    private var mWaveTimer: Timer? = null
+    private var mAnimTimer: Timer? = null
+
+    private val mRectF = RectF()
+
+    private val circlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = dp(4f)
+        color = "#55FFFFFF".toColorInt()
+    }
+
+    private val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = dp(2f)
+        color = Color.WHITE
+    }
+
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        textSize = dp(20f)
+        textAlign = Paint.Align.CENTER
+    }
+
+    private val wavePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.FILL
+        color = "#3348B3FF".toColorInt()
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val widthMode = MeasureSpec.getMode(widthMeasureSpec)
+        var newWidthMeasureSpec = widthMeasureSpec
+
+        if (widthMode != MeasureSpec.EXACTLY) {
+            newWidthMeasureSpec = MeasureSpec.makeMeasureSpec(
+                dp(200f).toInt(),
+                MeasureSpec.EXACTLY
+            )
+        }
+        val width: Int = MeasureSpec.getSize(newWidthMeasureSpec) - paddingLeft - paddingRight
+        val height = width
+        centerPosition.x = width / 2
+        centerPosition.y = height / 2
+        radius = width / 2f
+        mSmallRadius = radius - 45f
+        mRectF.set(0f, 0f, width.toFloat(), height.toFloat())
+        mSmallOval = RectF(
+            mRectF.left + 45f,
+            mRectF.top + 45f,
+            mRectF.right - 45f,
+            mRectF.bottom - 45f
+        )
+        mFirstWaterLine = floatArrayOf(width.toFloat())
+        mSecondWaterLine = floatArrayOf(width.toFloat())
+
+        super.onMeasure(
+            MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY)
+        )
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        //画圆环
+        canvas.drawArc(
+            mRectF.left + 2f, mRectF.top + 2f, mRectF.right - 2f, mRectF.bottom - 2f,
+            mStartAngle, mSweepAngle, false, mDegreeCirPaint
+        )
+        drawDegreeLine(canvas)
+//        drawTicks(canvas, centerPosition.x.toFloat(), centerPosition.y.toFloat())
+    }
+
+    private fun drawDegreeLine(canvas: Canvas) {
+        canvas.save()
+        //移动画布
+        canvas.translate(radius, radius)
+        //旋转坐标系，需要确定旋转角度
+        canvas.rotate(30f)
+        //每次旋转的角度
+        val rotateAngle = mSweepAngle / 50
+        //累计叠加的角度
+        var currentAngle = 0f
+        for (i in 0..50) {
+            if (currentAngle <= targetAngle && targetAngle != 0f) {
+                //计算累计划过的刻度百分比
+                val percent = currentAngle / mSweepAngle
+                //动态设置颜色
+                val evaluateColor = evaluateColor(percent, Color.GREEN, Color.RED)
+                mDegreeLinePaint.setColor(evaluateColor)
+                canvas.drawLine(0f, radius - 4f, 0f, radius - 36f, mDegreeLinePaint)
+                //画过的角度进行叠加
+                currentAngle += rotateAngle
+            } else {
+                mDegreeLinePaint.setColor(Color.BLUE)
+                canvas.drawLine(0f, radius - 4f, 0f, radius - 36f, mDegreeLinePaint)
+            }
+            //画完一个刻度就要旋转一下
+            canvas.rotate(rotateAngle)
+        }
+        //用完归还
+        canvas.restore()
+    }
+
+    private fun drawTicks(canvas: Canvas, cx: Float, cy: Float) {
+        val outerR = radius - dp(2f)
+        val innerLong = outerR - dp(12f)
+        val total = 50
+        for (i in 0 until total) {
+            val angle = Math.toRadians((306.0 / total * i - 240))
+            val sx = cx + innerLong * cos(angle).toFloat()
+            val sy = cy + innerLong * sin(angle).toFloat()
+            val ex = cx + outerR * cos(angle).toFloat()
+            val ey = cy + outerR * sin(angle).toFloat()
+            canvas.drawLine(sx, sy, ex, ey, tickPaint)
+        }
+    }
+
+    private fun dp(value: Float): Float {
+        return value * resources.displayMetrics.density
+    }
+
+    fun setTemperature(value: Float) {
+        temperature = value.coerceIn(0f, 100f)
+        invalidate()
+    }
+
+    //百分比计算颜色
+    private fun evaluateColor(fraction: Float, startValue: Int, endValue: Int): Int {
+        val startA = (startValue shr 24) and 0xff
+        val startR = (startValue shr 16) and 0xff
+        val startG = (startValue shr 8) and 0xff
+        val startB = startValue and 0xff
+
+        val endA = (endValue shr 24) and 0xff
+        val endR = (endValue shr 16) and 0xff
+        val endG = (endValue shr 8) and 0xff
+        val endB = endValue and 0xff
+
+        return ((startA + (fraction * (endA - startA)).toInt()) shl 24) or
+                ((startR + (fraction * (endR - startR)).toInt()) shl 16) or
+                ((startG + (fraction * (endG - startG)).toInt()) shl 8) or
+                ((startB + (fraction * (endB - startB)).toInt()))
+    }
+}

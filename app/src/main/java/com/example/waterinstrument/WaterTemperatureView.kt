@@ -40,7 +40,7 @@ class WaterTemperatureView @JvmOverloads constructor(
 
     private val wavePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
-        color = "#3348B3FF".toColorInt()
+        color = "#8848B3FF".toColorInt()
     }
 
     private val wavePath = Path()
