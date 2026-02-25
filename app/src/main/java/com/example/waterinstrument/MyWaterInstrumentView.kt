@@ -6,13 +6,16 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.Point
 import android.graphics.RectF
 import android.icu.text.DecimalFormat
 import android.util.AttributeSet
 import android.view.View
 import android.view.animation.DecelerateInterpolator
+import android.view.animation.LinearInterpolator
 import androidx.core.graphics.toColorInt
+import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -48,6 +51,9 @@ class MyWaterInstrumentView @JvmOverloads constructor(
     private var mDecimalFormat = DecimalFormat("0.0")
 
     private var mWaveUpValue = 0
+
+    private var waveShift = 0f
+    private var waveAnimator: ValueAnimator? = null
 
     private val mSmallCirclePaint = Paint()
     private val mSmallCircleBorderPaint = Paint().apply {
@@ -88,6 +94,33 @@ class MyWaterInstrumentView @JvmOverloads constructor(
 
     private var angleAnimator: ValueAnimator? = null
 
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        startWaveAnimation()
+    }
+
+    override fun onDetachedFromWindow() {
+        waveAnimator?.cancel()
+        waveAnimator = null
+        angleAnimator?.cancel()
+        angleAnimator = null
+        super.onDetachedFromWindow()
+    }
+
+    private fun startWaveAnimation() {
+        waveAnimator?.cancel()
+        waveAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 3000L
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = LinearInterpolator()
+            addUpdateListener { animator ->
+                waveShift = animator.animatedValue as Float
+                invalidate()
+            }
+            start()
+        }
+    }
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val widthMode = MeasureSpec.getMode(widthMeasureSpec)
         var newWidthMeasureSpec = widthMeasureSpec
@@ -111,8 +144,8 @@ class MyWaterInstrumentView @JvmOverloads constructor(
             mRectF.right - 95f,
             mRectF.bottom - 95f
         )
-        mFirstWaterLine = floatArrayOf(width.toFloat())
-        mSecondWaterLine = floatArrayOf(width.toFloat())
+        mFirstWaterLine = FloatArray(width)
+        mSecondWaterLine = FloatArray(width)
 
         super.onMeasure(
             MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
@@ -120,11 +153,7 @@ class MyWaterInstrumentView @JvmOverloads constructor(
         )
     }
 
-    override fun onDetachedFromWindow() {
-        angleAnimator?.cancel()
-        angleAnimator = null
-        super.onDetachedFromWindow()
-    }
+
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
@@ -138,8 +167,51 @@ class MyWaterInstrumentView @JvmOverloads constructor(
         //文字背景的小圆
         val evaluateColor = evaluateColor(mCurPercent, Color.GREEN, Color.RED)
         drawSmallCircle(canvas, evaluateColor)
+        drawWaterWave(canvas, evaluateColor)
         drawTemperatureText(canvas)
 
+    }
+
+    private fun drawWaterWave(canvas: Canvas, color: Int) {
+        val len = mRectF.width().toInt()
+        val mCycleFactorW = (2 * PI / len).toFloat()
+
+        if (mFirstWaterLine == null || mFirstWaterLine?.size != len) {
+            mFirstWaterLine = FloatArray(len)
+        }
+        if (mSecondWaterLine == null || mSecondWaterLine?.size != len) {
+            mSecondWaterLine = FloatArray(len)
+        }
+
+        val phase = waveShift * 2 * PI.toFloat()
+
+        for (i in 0 until len) {
+            mFirstWaterLine!![i] = (10 * sin(mCycleFactorW * i + phase) - mWaveUpValue).toFloat()
+            mSecondWaterLine!![i] = (15 * sin(mCycleFactorW * i + phase + 10f) - mWaveUpValue).toFloat()
+        }
+
+        canvas.save()
+        val path = Path()
+        path.addCircle(len / 2f, len / 2f, mSmallRadius, Path.Direction.CCW)
+        canvas.clipPath(path)
+        path.reset()
+
+        canvas.translate(0f, centerPosition.y + mSmallRadius)
+
+        mSmallCirclePaint.color = color
+        // In Java version, it doesn't set alpha explicitly here, so it's opaque (alpha 255)
+        // But drawSmallCircle sets it to 65. If we want it to be visible as water, maybe 65 is too low?
+        // Java code: mSmallCirclePaint.setColor(color) -> resets alpha to 255 (if color is opaque).
+        // So we keep it opaque.
+
+        for (i in 0 until len) {
+            canvas.drawLine(i.toFloat(), mFirstWaterLine!![i], i.toFloat(), len.toFloat(), mSmallCirclePaint)
+        }
+        for (i in 0 until len) {
+            canvas.drawLine(i.toFloat(), mSecondWaterLine!![i], i.toFloat(), len.toFloat(), mSmallCirclePaint)
+        }
+
+        canvas.restore()
     }
 
     private fun drawSmallCircle(canvas: Canvas, color: Int) {
