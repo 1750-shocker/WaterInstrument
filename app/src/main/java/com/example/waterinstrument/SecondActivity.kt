@@ -87,6 +87,20 @@ class SecondActivity : ComponentActivity() {
                             Text(text = "Third")
                         }
                     }
+                    Spacer(modifier = Modifier.height(32.dp))
+                    Text(
+                        text = "作者原版",
+                        color = Color.White
+                    )
+                    AndroidView(
+                        modifier = Modifier.size(260.dp),
+                        factory = { context ->
+                            TemperatureView(context)
+                        },
+                        update = { view ->
+                            view.setTemperature(temperature)
+                        }
+                    )
                 }
 
             }

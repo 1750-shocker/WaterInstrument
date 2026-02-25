@@ -49,9 +49,14 @@ class MyWaterInstrumentView @JvmOverloads constructor(
 
     private var mWaveUpValue = 0
 
-    private val mSmallCirclePaint: Paint? = null
-    private val mSmallCircleBorderPaint: Paint? = null
-    private var mSmallOval: RectF? = null
+    private val mSmallCirclePaint = Paint()
+    private val mSmallCircleBorderPaint = Paint().apply {
+        style = Paint.Style.STROKE
+        strokeWidth = dp(1f)
+        color = Color.WHITE
+        alpha = 65
+    }
+    private var mSmallOval = RectF()
 
     private var mFirstWaterLine: FloatArray? = null
     private var mSecondWaterLine: FloatArray? = null
@@ -98,13 +103,13 @@ class MyWaterInstrumentView @JvmOverloads constructor(
         centerPosition.x = width / 2
         centerPosition.y = height / 2
         radius = width / 2f
-        mSmallRadius = radius - 45f
+        mSmallRadius = radius - 95f
         mRectF.set(0f, 0f, width.toFloat(), height.toFloat())
         mSmallOval = RectF(
-            mRectF.left + 45f,
-            mRectF.top + 45f,
-            mRectF.right - 45f,
-            mRectF.bottom - 45f
+            mRectF.left + 95f,
+            mRectF.top + 95f,
+            mRectF.right - 95f,
+            mRectF.bottom - 95f
         )
         mFirstWaterLine = floatArrayOf(width.toFloat())
         mSecondWaterLine = floatArrayOf(width.toFloat())
@@ -128,8 +133,50 @@ class MyWaterInstrumentView @JvmOverloads constructor(
             mRectF.left + 2f, mRectF.top + 2f, mRectF.right - 2f, mRectF.bottom - 2f,
             mStartAngle, mSweepAngle, false, mDegreeCirPaint
         )
+        //画刻度线
         drawDegreeLine(canvas)
-//        drawTicks(canvas, centerPosition.x.toFloat(), centerPosition.y.toFloat())
+        //文字背景的小圆
+        val evaluateColor = evaluateColor(mCurPercent, Color.GREEN, Color.RED)
+        drawSmallCircle(canvas, evaluateColor)
+        drawTemperatureText(canvas)
+
+    }
+
+    private fun drawSmallCircle(canvas: Canvas, color: Int) {
+        mSmallCirclePaint.setColor(color)
+        mSmallCirclePaint.alpha = 65
+        canvas.drawCircle(
+            centerPosition.x.toFloat(),
+            centerPosition.y.toFloat(),
+            mSmallRadius,
+            mSmallCirclePaint
+        )
+        //画小圆边框
+        canvas.drawArc(mSmallOval, 0f, 360f, false, mSmallCircleBorderPaint)
+    }
+
+    private fun drawTemperatureText(canvas: Canvas) {
+        textPaint.textSize = mSmallRadius / 6f
+        canvas.drawText(
+            "当前温度",
+            centerPosition.x.toFloat(),
+            centerPosition.y - mSmallRadius / 2f,
+            textPaint
+        )
+        textPaint.textSize = mSmallRadius / 2f
+        canvas.drawText(
+            mCurTemperature,
+            centerPosition.x.toFloat(),
+            centerPosition.y + mSmallRadius / 4f,
+            textPaint
+        )
+        textPaint.textSize = mSmallRadius / 6f
+        canvas.drawText(
+            "℃",
+            centerPosition.x.toFloat() + (mSmallRadius / 1.5f),
+            centerPosition.y.toFloat(),
+            textPaint
+        )
     }
 
     private fun drawDegreeLine(canvas: Canvas) {
@@ -161,20 +208,6 @@ class MyWaterInstrumentView @JvmOverloads constructor(
         }
         //用完归还
         canvas.restore()
-    }
-
-    private fun drawTicks(canvas: Canvas, cx: Float, cy: Float) {
-        val outerR = radius - dp(2f)
-        val innerLong = outerR - dp(12f)
-        val total = 50
-        for (i in 0 until total) {
-            val angle = Math.toRadians((306.0 / total * i - 240))
-            val sx = cx + innerLong * cos(angle).toFloat()
-            val sy = cy + innerLong * sin(angle).toFloat()
-            val ex = cx + outerR * cos(angle).toFloat()
-            val ey = cy + outerR * sin(angle).toFloat()
-            canvas.drawLine(sx, sy, ex, ey, tickPaint)
-        }
     }
 
     private fun dp(value: Float): Float {
